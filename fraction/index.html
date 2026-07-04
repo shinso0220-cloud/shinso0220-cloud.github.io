@@ -1,0 +1,591 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>모눈종이 분수 그리기 - 나머지 분수 완성하기</title>
+<style>
+  :root {
+    --given: #4a90e2;
+    --given-fill: rgba(74,144,226,.3);
+    --student: #ff8c42;
+    --student-fill: rgba(255,140,66,.5);
+    --line: #34404f;
+    --grid: #aeb8c4;
+    --dot: #7f8b9a;
+    --ok: #2ecc71;
+    --bad: #e74c3c;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    font-family: "Malgun Gothic", "맑은 고딕", system-ui, sans-serif;
+    background: linear-gradient(160deg, #fdf6ec 0%, #eef6ff 100%);
+    color: #333; min-height: 100vh;
+  }
+  header { text-align: center; padding: 16px 12px 4px; }
+  header h1 { margin: 0; font-size: 24px; color: #2c3e50; }
+  header p { margin: 6px 0 0; color: #666; font-size: 14px; }
+  .badge {
+    display: inline-block; background: #fff3d6; color: #b8860b;
+    border: 1px solid #f0d98a; border-radius: 20px; padding: 4px 12px;
+    font-size: 13px; font-weight: 700; margin-top: 6px;
+  }
+
+  .wrap { max-width: 620px; margin: 0 auto; padding: 8px 14px 40px; }
+
+  .card {
+    background: #fff; border-radius: 22px; padding: 18px;
+    box-shadow: 0 10px 30px rgba(0,0,0,.08); margin-top: 12px; text-align: center;
+  }
+  .question { font-size: 18px; font-weight: 800; color: #2c3e50; line-height: 1.5; }
+  .question .g { color: var(--given); }
+  .question .r { color: var(--student); }
+
+  .stage { display: flex; justify-content: center; margin: 12px 0 4px; }
+  svg { touch-action: manipulation; max-width: 100%; height: auto; user-select: none; }
+
+  .legend { display: flex; gap: 16px; justify-content: center; flex-wrap: wrap; font-size: 12.5px; color: #666; margin-top: 4px; }
+  .legend span { display: inline-flex; align-items: center; gap: 6px; }
+  .swatch { width: 15px; height: 15px; border-radius: 4px; border: 1px solid var(--line); display: inline-block; }
+
+  .status { font-size: 14.5px; color: #555; margin-top: 8px; min-height: 22px; font-weight: 700; }
+
+  .buttons { display: flex; gap: 8px; justify-content: center; margin-top: 14px; flex-wrap: wrap; }
+  .btn { border: none; border-radius: 14px; padding: 12px 18px; font-size: 15px; font-weight: 800; cursor: pointer; transition: .15s; }
+  .btn-undo { background: #f1f3f5; color: #555; }
+  .btn-clear { background: #ffe3e3; color: #c92a2a; }
+  .btn-check { background: var(--ok); color: #fff; }
+  .btn-next { background: #4a90e2; color: #fff; }
+  .btn:hover { transform: translateY(-2px); }
+  .btn:active { transform: translateY(0); }
+  .btn[disabled] { opacity: .5; cursor: default; transform: none; }
+
+  .feedback { margin-top: 12px; font-size: 18px; font-weight: 800; min-height: 26px; }
+  .feedback.ok { color: var(--ok); }
+  .feedback.bad { color: var(--bad); }
+  .feedback.info { color: #e67e22; }
+
+  .score { text-align: center; margin-top: 12px; font-size: 14px; color: #555; }
+  .score b { color: #4a90e2; font-size: 17px; }
+
+  .help { font-size: 12.5px; color: #999; margin-top: 6px; }
+
+  .btn-quit { background: #fff0e6; color: #d9480f; }
+  .btn-restart { background: #4a90e2; color: #fff; }
+
+  .result { padding: 30px 20px; }
+  .result-emoji { font-size: 54px; line-height: 1; }
+  .result-title { font-size: 22px; font-weight: 800; color: #2c3e50; margin-top: 8px; }
+  .result-score { font-size: 20px; font-weight: 800; color: #333; margin-top: 14px; }
+  .result-score b { color: #4a90e2; font-size: 26px; }
+  .result-pct { font-size: 15px; color: #777; font-weight: 700; margin-top: 4px; }
+  .result-msg { font-size: 16px; color: #e67e22; font-weight: 800; margin-top: 12px; min-height: 24px; }
+</style>
+</head>
+<body>
+<header>
+  <h1>📐 모눈종이 분수 그리기</h1>
+  <p><b>색칠된 분수</b>를 보고, <b>나머지 분수</b>만큼 점을 이어 색칠하세요!</p>
+  <div class="badge">🎲 3학년 수준 · 막대·정사각형·삼각형 랜덤 (분모 2~10)</div>
+</header>
+
+<div class="wrap">
+  <div class="card" id="playCard">
+    <div class="question" id="question"></div>
+
+    <div class="stage" id="stage"></div>
+
+    <div class="legend">
+      <span><i class="swatch" style="background:var(--given)"></i> 주어진 분수</span>
+      <span><i class="swatch" style="background:var(--student)"></i> 내가 그린 부분</span>
+    </div>
+
+    <div class="status" id="status"></div>
+    <div class="feedback" id="feedback"></div>
+    <div class="help">💡 색칠된 부분이 몇 조각인지 생각하고, 한 조각의 크기를 가늠해 보세요. 나머지만큼 모눈 점을 이어 그리고, 시작점(초록색)을 다시 누르면 도형이 완성돼요.</div>
+
+    <div class="buttons">
+      <button class="btn btn-undo" id="btnUndo">↩️ 되돌리기</button>
+      <button class="btn btn-clear" id="btnClear">🧽 모두 지우기</button>
+      <button class="btn btn-check" id="btnCheck">✅ 확인</button>
+      <button class="btn btn-next" id="btnNext">➡️ 다음 문제</button>
+      <button class="btn btn-quit" id="btnQuit">🛑 그만하기</button>
+    </div>
+  </div>
+
+  <div class="score" id="scoreBar">
+    맞힌 문제 <b id="scoreVal">0</b> / 푼 문제 <b id="totalVal">0</b>
+  </div>
+
+  <div class="card result" id="resultCard" style="display:none">
+    <div class="result-emoji" id="resultEmoji">🎉</div>
+    <div class="result-title">오늘의 결과</div>
+    <div class="result-score">맞힌 문제 <b id="rScore">0</b> / 푼 문제 <b id="rTotal">0</b></div>
+    <div class="result-pct" id="resultPct"></div>
+    <div class="result-msg" id="resultMsg"></div>
+    <div class="buttons">
+      <button class="btn btn-restart" id="btnRestart">🔄 다시 시작하기</button>
+    </div>
+  </div>
+</div>
+
+<script>
+"use strict";
+
+/* ===== 모눈종이 설정 ===== */
+const GW = 13, GH = 9, CELL = 40;      // 가로/세로 칸 수, 한 칸 픽셀 (분모 10까지 수용)
+const Wpx = GW * CELL, Hpx = GH * CELL;
+const STEP = 0.25;                      // 넓이 판정용 샘플 간격
+const SVGNS = "http://www.w3.org/2000/svg";
+const $ = (id) => document.getElementById(id);
+
+/* ===== 문제마다 바뀌는 색 팔레트 (주어진 색 / 학생 색) ===== */
+const PALETTES = [
+  { given:"#4a90e2", givenFill:"rgba(74,144,226,.3)",  student:"#ff8c42", studentFill:"rgba(255,140,66,.5)", dark:"#2f6ab3" },
+  { given:"#e74c3c", givenFill:"rgba(231,76,60,.3)",    student:"#3498db", studentFill:"rgba(52,152,219,.5)", dark:"#a93226" },
+  { given:"#27ae60", givenFill:"rgba(39,174,96,.3)",    student:"#e67e22", studentFill:"rgba(230,126,34,.5)", dark:"#1e8449" },
+  { given:"#8e44ad", givenFill:"rgba(142,68,173,.3)",   student:"#f1c40f", studentFill:"rgba(241,196,15,.55)", dark:"#6c3483" },
+  { given:"#16a085", givenFill:"rgba(22,160,133,.3)",   student:"#e84393", studentFill:"rgba(232,67,147,.5)", dark:"#0e6655" },
+  { given:"#d35400", givenFill:"rgba(211,84,0,.3)",     student:"#2980b9", studentFill:"rgba(41,128,185,.5)", dark:"#a04000" },
+];
+
+function applyColors() {
+  const c = state.colors, root = document.documentElement.style;
+  root.setProperty("--given", c.given);
+  root.setProperty("--given-fill", c.givenFill);
+  root.setProperty("--student", c.student);
+  root.setProperty("--student-fill", c.studentFill);
+}
+
+const state = {
+  prob: null,
+  paths: [],      // 완성된 도형들 (각 도형 = [[x,y],...] 모눈좌표)
+  current: [],    // 그리는 중인 선의 점들
+  score: 0,
+  done: 0,
+};
+
+/* ===== 유틸 ===== */
+function randInt(a, b) { return Math.floor(Math.random() * (b - a + 1)) + a; }
+function pick(arr) { return arr[randInt(0, arr.length - 1)]; }
+function samePt(a, b) { return a[0] === b[0] && a[1] === b[1]; }
+
+// 점이 다각형 내부인지 (ray casting)
+function pip(x, y, poly) {
+  let inside = false;
+  for (let i = 0, j = poly.length - 1; i < poly.length; j = i++) {
+    const xi = poly[i][0], yi = poly[i][1], xj = poly[j][0], yj = poly[j][1];
+    if (((yi > y) !== (yj > y)) && (x < (xj - xi) * (y - yi) / (yj - yi) + xi)) inside = !inside;
+  }
+  return inside;
+}
+
+// 도형 전체를 특정 중심선 기준으로 뒤집기 (모눈 정수 유지)
+function reflect(poly, flipX, flipY, cx2, cy2) {
+  return poly.map(([x, y]) => [flipX ? cx2 - x : x, flipY ? cy2 - y : y]);
+}
+
+/* ===== 조각 만들기 (모두 서로 합동! = 모양과 크기가 똑같음) ===== */
+const R = (a, b) => randInt(a, Math.max(a, b));   // 범위가 뒤집혀도 안전
+
+// 2 이상인 두 변의 곱으로 n을 만들 수 있으면 그 (가로,세로) 반환 (없으면 null = 소수)
+function factorPair(n) {
+  let best = null;
+  for (let a = 2; a * a <= n; a++) if (n % a === 0) best = { a, b: n / a };
+  return best;
+}
+
+// 조건을 만족하는 값 중 하나를 랜덤으로 (없으면 min)
+function fitPick(cands, cap) {
+  const ok = cands.filter(v => v <= cap);
+  return ok.length ? pick(ok) : Math.min(...cands);
+}
+
+// ① 막대: 조각 하나 = PL(길이)×TH(두께) 직사각형. PL·TH·방향을 랜덤으로 바꿈.
+function makeBar(n) {
+  const horizontal = (n > GH - 2) ? true : (Math.random() < 0.5);
+  const alongMax = (horizontal ? GW : GH) - 2;   // 막대가 늘어나는 방향의 여유 칸
+  const crossMax = (horizontal ? GH : GW) - 2;   // 두께 방향의 여유 칸
+  const PL = fitPick([1, 2, 3], Math.floor(alongMax / n));  // 조각 하나의 길이
+  const TH = fitPick([2, 3, 4], crossMax);                  // 막대 두께
+  if (horizontal) {
+    const ox = R(1, GW - 1 - n * PL), oy = R(1, GH - 1 - TH);
+    return Array.from({ length: n }, (_, i) =>
+      [[ox + i*PL, oy], [ox + (i+1)*PL, oy], [ox + (i+1)*PL, oy + TH], [ox + i*PL, oy + TH]]);
+  } else {
+    const ox = R(1, GW - 1 - TH), oy = R(1, GH - 1 - n * PL);
+    return Array.from({ length: n }, (_, i) =>
+      [[ox, oy + i*PL], [ox + TH, oy + i*PL], [ox + TH, oy + (i+1)*PL], [ox, oy + (i+1)*PL]]);
+  }
+}
+
+// ② 사각형/정사각형: n = 가로×세로 격자. 조각 = 똑같은 uw×uh 직사각형. (uw=uh, n=4·9면 진짜 정사각형)
+function makeGrid(n, fac) {
+  let cols = fac.a, rows = fac.b;
+  if (Math.random() < 0.5) [cols, rows] = [rows, cols];
+  const uw = fitPick([1, 2, 3], Math.floor((GW - 2) / cols));   // 칸 하나의 가로
+  const uh = fitPick([1, 2, 3], Math.floor((GH - 2) / rows));   // 칸 하나의 세로
+  const ox = R(1, GW - 1 - cols*uw), oy = R(1, GH - 1 - rows*uh);
+  const pieces = [];
+  for (let r = 0; r < rows; r++)
+    for (let c = 0; c < cols; c++)
+      pieces.push([[ox+c*uw, oy+r*uh], [ox+(c+1)*uw, oy+r*uh], [ox+(c+1)*uw, oy+(r+1)*uh], [ox+c*uw, oy+(r+1)*uh]]);
+  return pieces;
+}
+
+// ③ 삼각형 띠: 똑같은 직각삼각형 n개를 위/아래로 번갈아 붙임. 밑변(bw)·높이(h)를 랜덤으로.
+function makeTriStrip(n) {
+  const cols = Math.ceil(n / 2);
+  const bw = fitPick([1, 2, 3], Math.floor((GW - 2) / cols));   // 삼각형 밑변
+  const h  = fitPick([2, 3, 4], GH - 2);                        // 삼각형 높이
+  const ox = R(1, GW - 1 - cols*bw), oy = R(1, GH - 1 - h);
+  const flip = Math.random() < 0.5;                             // 위아래로 뒤집어 방향도 다양하게
+  const Tp = j => [ox + j*bw, oy], B = j => [ox + j*bw, oy + h];
+  let pieces = [];
+  for (let k = 0; k < n; k++) {
+    if (k % 2 === 0) { const c = k / 2;       pieces.push([B(c), B(c + 1), Tp(c)]); }
+    else            { const c = (k - 1) / 2;  pieces.push([B(c + 1), Tp(c), Tp(c + 1)]); }
+  }
+  if (flip) pieces = pieces.map(poly => reflect(poly, false, true, 0, 2*oy + h));
+  return pieces;
+}
+
+/* ===== 문제 생성 ===== */
+function makeProblem() {
+  state.colors = pick(PALETTES);    // 문제마다 색 랜덤
+  applyColors();
+
+  const n = randInt(2, 10);         // 분모 (2~10)
+  // 미리 칠해진 조각 수(분자): 분모가 8~10이면 4 이상으로
+  const g = randInt(n >= 8 ? 4 : 1, n - 1);
+
+  // 이 n으로 만들 수 있는 도형만 후보로 (모든 조각이 합동이 되도록)
+  const fac = factorPair(n);
+  const options = ["bar", "triangle"];        // 막대·삼각형은 모든 n 가능
+  if (fac) options.push("square");            // 사각형/정사각형은 합성수만
+  const shape = pick(options);
+
+  let pieces;
+  if (shape === "bar")        pieces = makeBar(n);
+  else if (shape === "square") pieces = makeGrid(n, fac);
+  else                         pieces = makeTriStrip(n);
+
+  // 색칠할 g조각을 앞/뒤 랜덤으로 고름 (나머지는 학생이 그림)
+  if (Math.random() < 0.5) pieces = pieces.slice().reverse();
+  const givenPolys = pieces.slice(0, g);
+
+  // 넓이 판정용 샘플: 색칠된 조각 안인지 미리 분류
+  const sx = [], sy = [], gin = [];
+  let givenCount = 0;
+  for (let x = STEP / 2; x < GW; x += STEP) {
+    for (let y = STEP / 2; y < GH; y += STEP) {
+      const inG = givenPolys.some(poly => pip(x, y, poly));
+      sx.push(x); sy.push(y); gin.push(inG ? 1 : 0);
+      if (inG) givenCount++;
+    }
+  }
+  const unit = givenCount / g;            // 한 조각(1/n)의 넓이
+  const targetCount = unit * (n - g);     // 나머지 r/n 의 넓이
+
+  state.prob = { n, g, r: n - g, shape, pieces, givenPolys, sx, sy, gin, givenCount, unit, targetCount };
+  state.paths = [];
+  state.current = [];
+  render();
+}
+
+/* ===== 넓이 계산 ===== */
+function computeStats() {
+  const p = state.prob;
+  let drawn = 0, overlap = 0;
+  const polys = state.paths.filter(pl => pl.length >= 3);
+  for (let i = 0; i < p.sx.length; i++) {
+    let inDrawn = false;
+    for (const poly of polys) { if (pip(p.sx[i], p.sy[i], poly)) { inDrawn = true; break; } }
+    if (!inDrawn) continue;
+    drawn++; if (p.gin[i]) overlap++;
+  }
+  const newArea = drawn - overlap;                         // 색칠된 부분 밖에 새로 그린 넓이
+  const parts = p.unit > 0 ? Math.round(newArea / p.unit) : 0;
+  return { drawn, overlap, newArea, parts };
+}
+
+/* ===== 렌더링 ===== */
+function render() {
+  const p = state.prob;
+  $("question").innerHTML =
+    `색칠된 부분은 <span class="g">${p.g}/${p.n}</span> 이에요.<br>` +
+    `나머지 <span class="r">${p.r}/${p.n}</span> 만큼 점을 이어 색칠해 보세요!`;
+
+  const stage = $("stage");
+  stage.innerHTML = "";
+  stage.appendChild(buildSVG());
+
+  updateStatus();
+  $("feedback").textContent = "";
+  $("feedback").className = "feedback";
+  $("btnCheck").disabled = false;
+}
+
+function P2S(pt) { return `${pt[0] * CELL},${pt[1] * CELL}`; }
+function polyStr(poly) { return poly.map(P2S).join(" "); }
+
+function buildSVG() {
+  const p = state.prob;
+  const svg = document.createElementNS(SVGNS, "svg");
+  svg.setAttribute("viewBox", `0 0 ${Wpx} ${Hpx}`);
+  svg.setAttribute("width", Wpx);
+  svg.setAttribute("height", Hpx);
+
+  // 주어진 분수 도형: 색칠된 g조각 (채우기만, 안쪽 나눔선 없음)
+  for (const poly of p.givenPolys) addPoly(svg, poly, "var(--given-fill)", "none", 0);
+
+  // 학생이 완성한 도형들
+  for (const poly of state.paths) {
+    if (poly.length >= 3) addPoly(svg, poly, "var(--student-fill)", "var(--student)", 3);
+  }
+
+  // 모눈 (점선, 도형 위에 그려서 칸이 가려지지 않도록)
+  for (let x = 0; x <= GW; x++) addLine(svg, x*CELL, 0, x*CELL, Hpx, "var(--grid)", 1, "2 4");
+  for (let y = 0; y <= GH; y++) addLine(svg, 0, y*CELL, Wpx, y*CELL, "var(--grid)", 1, "2 4");
+
+  // 주어진 도형의 바깥 테두리만 (안쪽 선·나머지 조각 가이드는 없음)
+  for (const [a, b] of outlineEdges(p.givenPolys))
+    addLine(svg, a[0]*CELL, a[1]*CELL, b[0]*CELL, b[1]*CELL, "var(--given)", 3);
+
+  // 그리는 중인 선
+  if (state.current.length > 0) {
+    if (state.current.length >= 2) {
+      const pl = document.createElementNS(SVGNS, "polyline");
+      pl.setAttribute("points", polyStr(state.current));
+      pl.setAttribute("fill", "none");
+      pl.setAttribute("stroke", "var(--student)");
+      pl.setAttribute("stroke-width", 3);
+      pl.setAttribute("stroke-linejoin", "round");
+      svg.appendChild(pl);
+    }
+    state.current.forEach((pt, i) => {
+      const c = document.createElementNS(SVGNS, "circle");
+      c.setAttribute("cx", pt[0]*CELL); c.setAttribute("cy", pt[1]*CELL);
+      c.setAttribute("r", i === 0 ? 8 : 5);
+      c.setAttribute("fill", i === 0 ? "var(--ok)" : "var(--student)");
+      svg.appendChild(c);
+    });
+  }
+
+  // 모눈 점
+  for (let x = 0; x <= GW; x++) for (let y = 0; y <= GH; y++) {
+    const c = document.createElementNS(SVGNS, "circle");
+    c.setAttribute("cx", x*CELL); c.setAttribute("cy", y*CELL);
+    c.setAttribute("r", 2.6); c.setAttribute("fill", "var(--dot)");
+    svg.appendChild(c);
+  }
+
+  // 도형 안 분수 표시 (제일 위)
+  addFractionLabel(svg, p.givenPolys, p.g, p.n);
+
+  svg.addEventListener("click", (e) => onSvgClick(e, svg));
+  return svg;
+}
+
+function addLine(svg, x1, y1, x2, y2, color, w, dash) {
+  const l = document.createElementNS(SVGNS, "line");
+  l.setAttribute("x1", x1); l.setAttribute("y1", y1);
+  l.setAttribute("x2", x2); l.setAttribute("y2", y2);
+  l.setAttribute("stroke", color); l.setAttribute("stroke-width", w);
+  if (dash) l.setAttribute("stroke-dasharray", dash);
+  svg.appendChild(l); return l;
+}
+// 여러 조각의 합집합에서 바깥 테두리 선분만 구함 (두 조각이 공유하는 안쪽 선은 지움)
+function outlineEdges(polys) {
+  const seen = new Map();
+  for (const poly of polys) {
+    for (let i = 0; i < poly.length; i++) {
+      const a = poly[i], b = poly[(i + 1) % poly.length];
+      const k = (a[0] < b[0] || (a[0] === b[0] && a[1] < b[1]))
+        ? `${a[0]},${a[1]}_${b[0]},${b[1]}`
+        : `${b[0]},${b[1]}_${a[0]},${a[1]}`;
+      const e = seen.get(k);
+      if (e) e.c++; else seen.set(k, { a, b, c: 1 });
+    }
+  }
+  const out = [];
+  for (const e of seen.values()) if (e.c === 1) out.push([e.a, e.b]);   // 한 번만 쓰인 선 = 바깥 테두리
+  return out;
+}
+function addPoly(svg, poly, fill, stroke, w) {
+  const el = document.createElementNS(SVGNS, "polygon");
+  el.setAttribute("points", polyStr(poly));
+  el.setAttribute("fill", fill);
+  el.setAttribute("stroke", stroke);
+  el.setAttribute("stroke-width", w);
+  el.setAttribute("stroke-linejoin", "round");
+  svg.appendChild(el); return el;
+}
+// 색칠된 조각들 중앙에 분수(예: 2/5)를 세로로 표시
+function addFractionLabel(svg, polys, num, den) {
+  let cx = 0, cy = 0, cnt = 0;
+  for (const poly of polys) for (const pt of poly) { cx += pt[0]; cy += pt[1]; cnt++; }
+  cx = cx / cnt * CELL; cy = cy / cnt * CELL;
+  const g = document.createElementNS(SVGNS, "g");
+  g.setAttribute("pointer-events", "none");
+  const mk = (t, dy) => {
+    const el = document.createElementNS(SVGNS, "text");
+    el.setAttribute("x", cx); el.setAttribute("y", cy + dy);
+    el.setAttribute("text-anchor", "middle");
+    el.setAttribute("dominant-baseline", "central");
+    el.setAttribute("font-size", "19"); el.setAttribute("font-weight", "800");
+    el.setAttribute("fill", "#fff");
+    el.setAttribute("stroke", state.colors.dark); el.setAttribute("stroke-width", "3");
+    el.setAttribute("paint-order", "stroke"); el.setAttribute("stroke-linejoin", "round");
+    el.textContent = t;
+    g.appendChild(el);
+  };
+  mk(String(num), -13);
+  mk(String(den), 13);
+  const line = document.createElementNS(SVGNS, "line");
+  line.setAttribute("x1", cx - 12); line.setAttribute("y1", cy);
+  line.setAttribute("x2", cx + 12); line.setAttribute("y2", cy);
+  line.setAttribute("stroke", "#fff"); line.setAttribute("stroke-width", 2.5);
+  g.appendChild(line);
+  svg.appendChild(g);
+}
+
+/* ===== 클릭(점 잇기) ===== */
+function onSvgClick(e, svg) {
+  const rect = svg.getBoundingClientRect();
+  const gx = (e.clientX - rect.left) * (Wpx / rect.width) / CELL;
+  const gy = (e.clientY - rect.top) * (Hpx / rect.height) / CELL;
+  const rx = Math.round(gx), ry = Math.round(gy);
+  if (rx < 0 || rx > GW || ry < 0 || ry > GH) return;
+  if (Math.hypot(gx - rx, gy - ry) > 0.45) return;   // 점 근처만 인식
+  onDot(rx, ry);
+}
+
+function onDot(x, y) {
+  const cur = state.current;
+  // 시작점을 다시 누르면 도형 완성
+  if (cur.length >= 3 && samePt(cur[0], [x, y])) {
+    state.paths.push(cur.slice());
+    state.current = [];
+    afterEdit();
+    return;
+  }
+  if (cur.length > 0 && samePt(cur[cur.length - 1], [x, y])) return; // 같은 점 연속 무시
+  cur.push([x, y]);
+  afterEdit();
+}
+
+function afterEdit() {
+  render();
+}
+
+function updateStatus() {
+  const p = state.prob;
+  const st = computeStats();
+  let msg = `완성한 도형: ${state.paths.filter(pl => pl.length >= 3).length}개`;
+  if (st.newArea > 0) msg += `　·　지금 그린 양: 약 ${st.parts}/${p.n}`;
+  if (state.current.length > 0) msg += `　·　✏️ 선 그리는 중… (${state.current.length}점)`;
+  $("status").textContent = msg;
+}
+
+/* ===== 확인 ===== */
+function check() {
+  const p = state.prob;
+  const fb = $("feedback");
+
+  if (state.current.length > 0) {
+    fb.textContent = "✏️ 아직 완성하지 않은 선이 있어요! 시작점(초록색)을 눌러 도형을 닫아 주세요.";
+    fb.className = "feedback info";
+    return;
+  }
+  if (state.paths.filter(pl => pl.length >= 3).length === 0) {
+    fb.textContent = "🖐️ 점을 이어서 나머지 부분을 색칠해 보세요!";
+    fb.className = "feedback info";
+    return;
+  }
+
+  const st = computeStats();
+  // 삼각형은 대각선 경계 때문에 샘플 오차가 커서 조금 더 넉넉하게 판정
+  const tol = Math.max(8, Math.round(p.targetCount * (p.shape === "triangle" ? 0.1 : 0.06)));
+  state.done++;
+  $("totalVal").textContent = state.done;
+
+  if (st.overlap > tol) {
+    fb.textContent = "🤔 이미 칠해진 곳에 겹쳐 그렸어요. 그 옆 빈 곳에 나머지를 그려요.";
+    fb.className = "feedback bad";
+  } else if (Math.abs(st.newArea - p.targetCount) <= tol) {
+    state.score++;
+    $("scoreVal").textContent = state.score;
+    fb.textContent = pick(["🎉 정답이에요! 나머지 분수를 정확히 그렸어요!", "👏 완벽해요! 딱 맞았어요!", "⭐ 최고! 나머지를 정확히 색칠했어요!"]);
+    fb.className = "feedback ok";
+    $("btnCheck").disabled = true;
+  } else if (st.parts < p.r) {
+    fb.textContent = `😊 조금 더 색칠해요! 지금 약 ${st.parts}/${p.n} 이에요. (${p.r}/${p.n} 이 되어야 해요)`;
+    fb.className = "feedback bad";
+  } else if (st.parts > p.r) {
+    fb.textContent = `🙂 너무 많이 칠했어요! 지금 약 ${st.parts}/${p.n} 이에요. (${p.r}/${p.n} 이 되어야 해요)`;
+    fb.className = "feedback bad";
+  } else {
+    fb.textContent = "🧐 거의 다 왔어요! 주어진 조각과 똑같은 크기로 맞춰 보세요.";
+    fb.className = "feedback bad";
+  }
+}
+
+/* ===== 버튼 ===== */
+function undo() {
+  if (state.current.length > 0) state.current.pop();
+  else if (state.paths.length > 0) state.current = state.paths.pop();
+  render();
+}
+function clearAll() { state.paths = []; state.current = []; render(); }
+
+/* ===== 그만하기 / 결과 화면 ===== */
+function finish() {
+  const total = state.done, correct = state.score;
+  $("rScore").textContent = correct;
+  $("rTotal").textContent = total;
+  let emoji, msg, pct;
+  if (total === 0) {
+    pct = "";
+    emoji = "🤔";
+    msg = "아직 푼 문제가 없어요. 다시 시작해서 도전해 볼까요?";
+  } else {
+    const ratio = correct / total;
+    pct = `정답률 ${Math.round(ratio * 100)}%`;
+    if (ratio === 1)       { emoji = "🏆"; msg = "완벽해요! 모두 맞혔어요!"; }
+    else if (ratio >= 0.7) { emoji = "🎉"; msg = "잘했어요! 아주 훌륭해요!"; }
+    else if (ratio >= 0.4) { emoji = "😊"; msg = "좋아요! 조금만 더 연습해요!"; }
+    else                   { emoji = "💪"; msg = "괜찮아요! 다시 도전하면 늘어요!"; }
+  }
+  $("resultEmoji").textContent = emoji;
+  $("resultPct").textContent = pct;
+  $("resultMsg").textContent = msg;
+  $("playCard").style.display = "none";
+  $("scoreBar").style.display = "none";
+  $("resultCard").style.display = "block";
+  window.scrollTo(0, 0);
+}
+
+function restart() {
+  state.score = 0;
+  state.done = 0;
+  $("scoreVal").textContent = "0";
+  $("totalVal").textContent = "0";
+  $("resultCard").style.display = "none";
+  $("playCard").style.display = "block";
+  $("scoreBar").style.display = "block";
+  makeProblem();
+}
+
+$("btnUndo").addEventListener("click", undo);
+$("btnClear").addEventListener("click", clearAll);
+$("btnCheck").addEventListener("click", check);
+$("btnNext").addEventListener("click", makeProblem);
+$("btnQuit").addEventListener("click", finish);
+$("btnRestart").addEventListener("click", restart);
+
+makeProblem();
+</script>
+</body>
+</html>
